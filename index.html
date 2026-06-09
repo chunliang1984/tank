@@ -183,11 +183,10 @@ function generateMap() {
     map[29][14] = BASE;
     map[29][15] = BASE;
 
-    // 基地周围砖墙保护
+    // 基地周围砖墙保护（避开玩家出生位置 [26,14] [26,15]）
     const baseWalls = [
         [27,13], [27,14], [27,15], [27,16],
-        [28,13], [28,16], [29,13], [29,16],
-        [26,14], [26,15]
+        [28,13], [28,16], [29,13], [29,16]
     ];
     baseWalls.forEach(([r,c]) => { if (map[r][c] === 0) map[r][c] = BRICK; });
 
@@ -247,7 +246,7 @@ class Tank {
         this.cooldown = 0;
         this.maxCooldown = isPlayer ? 15 : 30;
         this.moveTimer = 0;
-        this.dirChangeTimer = 0;
+        this.dirChangeTimer = isPlayer ? 0 : 90 + Math.floor(Math.random() * 60);
         this.spawnFlash = 60;
 
         // 受击闪烁
@@ -615,7 +614,7 @@ function isBaseDestroyed() {
 // 生成敌人
 // ============================================================
 function spawnEnemy() {
-    if (totalEnemiesToSpawn <= 0 || enemies.length >= maxEnemies) return false;
+    if (totalEnemiesToSpawn <= 0 || enemies.filter(e => e.alive).length >= maxEnemies) return false;
 
     const spawnPoints = [
         { x: 0, y: 0 },
@@ -658,12 +657,14 @@ function updateAI(enemy) {
         enemy.moveTimer = 3;
     }
 
-    // 边缘检测 - 转向
-    const margin = 2;
-    if (enemy.x < margin || enemy.x + enemy.size > W - margin ||
-        enemy.y < margin || enemy.y + enemy.size > H - margin) {
-        enemy.dir = (enemy.dir + 2 + Math.floor(Math.random() * 2) * 2 - 1) % 4;
-        if (enemy.dir < 0) enemy.dir += 4;
+    // 边缘检测 - 转向（出生闪烁期间不触发）
+    if (enemy.spawnFlash <= 0) {
+        const margin = 2;
+        if (enemy.x < margin || enemy.x + enemy.size > W - margin ||
+            enemy.y < margin || enemy.y + enemy.size > H - margin) {
+            enemy.dir = (enemy.dir + 2 + Math.floor(Math.random() * 2) * 2 - 1) % 4;
+            if (enemy.dir < 0) enemy.dir += 4;
+        }
     }
 
     // 朝向玩家射击
@@ -734,8 +735,9 @@ function update() {
         }
     }
 
-    // 玩家移动
+    // 玩家更新（cooldown 等）
     if (player && player.alive) {
+        player.update();
         let moved = false;
         if (keys['ArrowUp'] || keys['KeyW']) { player.dir = DIR.UP; moved = true; }
         else if (keys['ArrowDown'] || keys['KeyS']) { player.dir = DIR.DOWN; moved = true; }
